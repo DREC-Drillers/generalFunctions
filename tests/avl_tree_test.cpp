@@ -3,6 +3,7 @@
 #include <limits>
 #include <random>
 #include <set>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -89,6 +90,49 @@ TEST(AVLTreeTest, CopyAndMove) {
     EXPECT_EQ(moved.size(), 2U);
     EXPECT_EQ(copy.size(), 0U);
     EXPECT_TRUE(copy.insert(9));
+}
+
+TEST(AVLTreeTest, CopyAssignmentPreservesOrderingWhenKeyCopyThrows) {
+    struct Key {
+        int value;
+        const bool& failCopy;
+
+        Key(int value, const bool& failCopy) : value(value), failCopy(failCopy) {}
+        Key(const Key& other) : value(other.value), failCopy(other.failCopy) {
+            if (failCopy) {
+                throw std::runtime_error("key copy failed");
+            }
+        }
+    };
+    struct Compare {
+        bool descending;
+
+        bool operator()(const Key& left, const Key& right) const {
+            return descending ? left.value > right.value : left.value < right.value;
+        }
+    };
+
+    bool failCopy = false;
+    general_functions::AVLTree<Key, Compare> ascending(Compare{false});
+    general_functions::AVLTree<Key, Compare> descending(Compare{true});
+    ascending.insert(Key{1, failCopy});
+    ascending.insert(Key{2, failCopy});
+    descending.insert(Key{3, failCopy});
+    descending.insert(Key{4, failCopy});
+
+    failCopy = true;
+    EXPECT_THROW(ascending = descending, std::runtime_error);
+    failCopy = false;
+
+    EXPECT_EQ(ascending.size(), 2U);
+    EXPECT_EQ(ascending.rank(Key{2, failCopy}), 1U);
+    const auto found = ascending.lower_bound(Key{2, failCopy});
+    ASSERT_NE(found, ascending.end());
+    EXPECT_EQ(found->value, 2);
+
+    ascending = descending;
+    EXPECT_EQ(ascending.select(0).value, 4);
+    EXPECT_EQ(ascending.rank(Key{3, failCopy}), 1U);
 }
 
 TEST(AVLTreeTest, ErasePreservesIteratorsToSurvivingKeys) {
