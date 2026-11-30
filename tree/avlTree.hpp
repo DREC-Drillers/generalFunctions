@@ -82,6 +82,19 @@ public:
 
     AVLTree() = default;
     explicit AVLTree(Compare compare) : compare_(std::move(compare)) {}
+    AVLTree(const AVLTree&) = default;
+    AVLTree(AVLTree&&) = default;
+
+    AVLTree& operator=(const AVLTree& other) {
+        if (this != &other) {
+            Tree copy(other.tree_);
+            compare_ = other.compare_;
+            tree_.swap(copy);
+        }
+        return *this;
+    }
+
+    AVLTree& operator=(AVLTree&&) = default;
 
     bool insert(const Key& key) {
         if (tree_.root() == Tree::INVALID_NODE) {
