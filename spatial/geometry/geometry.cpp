@@ -1,5 +1,7 @@
 module;
 
+#include "geomConst.hpp"
+
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -11,8 +13,6 @@ module;
 export module geometry;
 
 namespace geometry {
-
-constexpr double EPSILON = 1e-9;
 
 bool isDoubleZero(double num) { return std::fabs(num) < EPSILON; }
 
