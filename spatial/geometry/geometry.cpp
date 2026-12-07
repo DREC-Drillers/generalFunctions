@@ -1,6 +1,6 @@
 module;
 
-#include "geomConst.hpp"
+#include "spatial/geometry/geomConst.hpp"
 
 #include <array>
 #include <cmath>
