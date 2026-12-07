@@ -1,5 +1,7 @@
 module;
 
+#include "spatial/geometry/geomConst.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
