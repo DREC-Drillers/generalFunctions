@@ -105,7 +105,7 @@ public:
     }
 
     bool erase(const Key& key) {
-        const auto id = findBound(key, false).node;
+        const auto id = findBound(key, KeyInclusion::EXCLUDE_EQUAL).node;
         if (id == Tree::INVALID_NODE || compare_(key, tree_.getNode(id).data().key)) {
             return false;
         }
@@ -139,15 +139,22 @@ public:
     const_iterator end() const { return const_iterator(tree_.end()); }
 
     const_iterator lower_bound(const KeyType& key) const {
-        return const_iterator(tree_.iteratorAt(findBound(key, false).node));
+        const auto bound = findBound(key, KeyInclusion::EXCLUDE_EQUAL);
+        return const_iterator(tree_.iteratorAt(bound.node));
     }
 
     const_iterator upper_bound(const KeyType& key) const {
-        return const_iterator(tree_.iteratorAt(findBound(key, true).node));
+        const auto bound = findBound(key, KeyInclusion::INCLUDE_EQUAL);
+        return const_iterator(tree_.iteratorAt(bound.node));
     }
 
-    // Number of keys that precede key according to Compare.
-    std::size_t rank(const Key& key) const { return findBound(key, false).rank; }
+    std::size_t rank(const Key& key) const {
+        return findBound(key, KeyInclusion::EXCLUDE_EQUAL).rank;
+    }
+
+    std::size_t countKeysLessThanOrEqual(const KeyType& key) const {
+        return findBound(key, KeyInclusion::INCLUDE_EQUAL).rank;
+    }
 
     const Key& select(std::size_t index) const {
         if (index >= size()) {
@@ -176,7 +183,6 @@ private:
             successorId = tree_.getNode(successorId).left();
         }
 
-        // Move the successor node so iterators to surviving keys keep their node IDs.
         auto& successor = tree_.getNode(successorId);
         auto ancestor = successorId;
         if (successorId != node.right()) {
@@ -257,7 +263,6 @@ private:
             }
         } else {
             const auto newChild = tree_.allocateNode(NodeData{key});
-            // Allocation can move the node storage, so look up the parent again.
             auto& parent = tree_.getNode(id);
             if (insertLeft) {
                 parent.setLeft(newChild);
@@ -272,18 +277,23 @@ private:
         return true;
     }
 
+    enum class KeyInclusion { EXCLUDE_EQUAL, INCLUDE_EQUAL };
+
     struct Bound {
         NodeId node = Tree::INVALID_NODE;
         std::size_t rank = 0;
     };
 
-    Bound findBound(const Key& key, bool includeEqual) const {
+    Bound findBound(const Key& key, KeyInclusion inclusion) const {
         Bound bound;
         auto current = tree_.root();
         while (current != Tree::INVALID_NODE) {
             const auto& node = tree_.getNode(current);
             const auto& currentKey = node.data().key;
-            if (includeEqual ? !compare_(key, currentKey) : compare_(currentKey, key)) {
+            const bool countCurrent = (inclusion == KeyInclusion::INCLUDE_EQUAL)
+                                          ? !compare_(key, currentKey)
+                                          : compare_(currentKey, key);
+            if (countCurrent) {
                 bound.rank += subtreeSize(node.left()) + 1;
                 current = node.right();
             } else {
